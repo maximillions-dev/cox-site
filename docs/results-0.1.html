@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>0.1 results | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html">CLI reference</a><a href="language.html">Language reference</a><a href="standard.html">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html">Kotlin and Compose</a><a href="footprint.html">Footprint</a><a href="results.html">Benchmark results</a><a href="results-0.1.html" aria-current="page">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/results-0.1.md">View source</a></div><h1 id="measurements-and-verification">Measurements and verification</h1>
+<h2 id="local-results">Local results</h2>
+<p>The release compiler measured <strong>64,328 bytes</strong> on Debian 13 x86-64, built with GCC 14.2 and GNU binutils. The runtime is embedded in that file. The compiler links to glibc. The generated executables are static.</p>
+<p>The following table records one run of <code>make bench</code> on a shared Linux host reporting an Intel Xeon Platinum 8573C. Times are in milliseconds. Each column is an independent median of 31 fresh processes after three warmups, including process startup, source and file I/O where applicable. The driver checks the output of every sample.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Program</th>
+<th style="text-align: right;">Native file, bytes</th>
+<th style="text-align: right;">Check</th>
+<th style="text-align: right;">Build</th>
+<th style="text-align: right;">Compile and run in VM</th>
+<th style="text-align: right;">Run native file</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Greeting with one name</td>
+<td style="text-align: right;">5,888</td>
+<td style="text-align: right;">2.083</td>
+<td style="text-align: right;">1.696</td>
+<td style="text-align: right;">1.978</td>
+<td style="text-align: right;">0.345</td>
+</tr>
+<tr class="even">
+<td>Sum two valid arguments and skip one</td>
+<td style="text-align: right;">6,400</td>
+<td style="text-align: right;">1.505</td>
+<td style="text-align: right;">1.562</td>
+<td style="text-align: right;">1.587</td>
+<td style="text-align: right;">0.520</td>
+</tr>
+<tr class="odd">
+<td>Shift 1,000 LRC lines by −250 ms</td>
+<td style="text-align: right;">12,288</td>
+<td style="text-align: right;">2.173</td>
+<td style="text-align: right;">2.764</td>
+<td style="text-align: right;">10.080</td>
+<td style="text-align: right;">5.755</td>
+</tr>
+</tbody>
+</table>
+<p>For small inputs process launch and scheduling noise can dominate. A build sample can therefore finish faster than a separate check sample. The LRC driver sends and receives data through pipes. Warm filesystem caches and local hardware affect these numbers. No Rust or Blood compiler was benchmarked.</p>
+<h2 id="reproduce">Reproduce</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> clean</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> bench</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tools/bench.py build/release/cox <span class="at">--rounds</span> 101</span></code></pre></div>
+<h2 id="correctness-checks">Correctness checks</h2>
+<p>Run from the repository root. The release and development compilers share the same tests.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> test</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> release</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tests/run.py build/release/cox</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> tests/generative.py build/release/cox <span class="at">--seed</span> 192 <span class="at">--rounds</span> 250</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> NATIVE=0 test</span></code></pre></div>
+<ul>
+<li>The integration suite performs 172 process checks with the native backend and 94 in a VM-only build. It covers successful programs, diagnostics, runtime faults, safe output replacement, repeatable builds, ELF headers, examples and embedded tests.</li>
+<li>The longer differential command checks 250 seeded programs and 10 boundary cases. Python computes the expected results independently, including signed division, checked overflow, byte strings and shared lists. Both backends must match the expected output bytes, diagnostics and status.</li>
+<li>During development, the host compiler and VM also passed the integration suite and 110 differential cases under AddressSanitizer and UndefinedBehaviorSanitizer. The native output contains the regular freestanding runtime. LeakSanitizer was unavailable under process tracing. Separate runtime allocation checks reached zero live object bytes after the stress cases.</li>
+<li>An additional development run compiled 3,000 deterministic mutations of sample programs in check mode without a crash. These one-off stress checks supplement the two included Python suites.</li>
+</ul>
+<p>The tests exercise the implementation on this host. They do not prove correctness for every program, platform or compiler build.</p>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>

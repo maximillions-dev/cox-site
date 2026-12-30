@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>CLI reference | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html" aria-current="page">CLI reference</a><a href="language.html">Language reference</a><a href="standard.html">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html">Kotlin and Compose</a><a href="footprint.html">Footprint</a><a href="results.html">Benchmark results</a><a href="results-0.1.html">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/cli.md">View source</a></div><h1 id="cox-command-line">Cox command line</h1>
+<h2 id="commands">Commands</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Invocation</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>cox std [NAME]</code></td>
+<td>List functions or show examples for a namespace or function.</td>
+</tr>
+<tr class="even">
+<td><code>cox new file.cox</code></td>
+<td>Create a starter file and its first test. Existing files are left intact.</td>
+</tr>
+<tr class="odd">
+<td><code>cox eval EXPR [ARGS...]</code></td>
+<td>Evaluate a single expression.</td>
+</tr>
+<tr class="even">
+<td><code>cox each EXPR [ARGS...]</code></td>
+<td>Evaluate once per input line. <code>it</code> holds the text and <code>nr</code> counts from 1.</td>
+</tr>
+<tr class="odd">
+<td><code>cox run FILE [ARGS...]</code></td>
+<td>Compile to memory and run on the VM.</td>
+</tr>
+<tr class="even">
+<td><code>cox check FILE</code></td>
+<td>Type-check the program, its imports and tests. Libraries need no <code>main</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>cox test FILE</code></td>
+<td>Run embedded tests, stopping on the first failure.</td>
+</tr>
+<tr class="even">
+<td><code>cox exports FILE</code></td>
+<td>Print JSON signatures and record layouts for a library.</td>
+</tr>
+<tr class="odd">
+<td><code>cox build --export NAME FILE -o FILE.o</code></td>
+<td>Emit one exported function for a native library.</td>
+</tr>
+<tr class="even">
+<td><code>cox ir FILE</code></td>
+<td>Show the optimized instructions and stack heights.</td>
+</tr>
+<tr class="odd">
+<td><code>cox build FILE [-o BIN]</code></td>
+<td>Write a static Linux ELF for the host CPU. Existing unrelated files are protected.</td>
+</tr>
+<tr class="even">
+<td><code>cox build --target arm64 FILE -o BIN</code></td>
+<td>Target ARM64 or select <code>x86_64</code> for x86-64.</td>
+</tr>
+<tr class="odd">
+<td><code>cox build --object FILE -o FILE.o</code></td>
+<td>Emit a linkable ELF object for the selected CPU.</td>
+</tr>
+<tr class="even">
+<td><code>cox build --each EXPR -o BIN</code></td>
+<td>Build a line filter. Use <code>--eval</code> for a one-shot expression.</td>
+</tr>
+</tbody>
+</table>
+<p>Pass <code>-</code> as a source filename to read source from stdin. Use <code>make install PREFIX="$HOME/.local"</code> for a user-local install. <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/editors/README.md">Editor setup</a> covers VS Code, VSCodium, Vim and Neovim.</p>
+<h2 id="from-pipe-to-program">From pipe to program</h2>
+<p>Take a stream of integers, ignore broken rows, and double the rest.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;3\nskip\n21\n&#39;</span> <span class="kw">|</span> <span class="ex">./cox</span> each <span class="st">&#39;(parse_int(it) or continue) * 2&#39;</span></span></code></pre></div>
+<p>That prints <code>6</code> and <code>42</code>. Now use the same expression to make a standalone tool.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> build <span class="at">--each</span> <span class="st">&#39;(parse_int(it) or continue) * 2&#39;</span> <span class="at">-o</span> double</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;3\nskip\n21\n&#39;</span> <span class="kw">|</span> <span class="ex">./double</span></span></code></pre></div>
+<p>The executable runs on another Linux machine with the same CPU architecture. You can leave the compiler and the source file behind.</p>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>

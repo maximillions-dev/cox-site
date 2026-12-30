@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>Footprint | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html">CLI reference</a><a href="language.html">Language reference</a><a href="standard.html">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html">Kotlin and Compose</a><a href="footprint.html" aria-current="page">Footprint</a><a href="results.html">Benchmark results</a><a href="results-0.1.html">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/footprint.md">View source</a></div><h1 id="cox-on-linux-x86-64">Cox on Linux x86-64</h1>
+<h2 id="reading-one-record-at-a-time">Reading one record at a time</h2>
+<p>The <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/plays.cox">listening report</a> reads 50,000 CSV records for 500 artists and prints their sorted totals. In 0.5.0 it parsed every record before doing any arithmetic. The development version calls <code>csv_next</code> and releases each parsed record after updating the artist's total. It still holds the entire input string. Memory also grows with the number of distinct artists and the largest record.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Version</th>
+<th style="text-align: right;">VM sampled peak RSS</th>
+<th style="text-align: right;">Native sampled peak RSS</th>
+<th style="text-align: right;">Native executable</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0.5.0</td>
+<td style="text-align: right;">9,480 KiB</td>
+<td style="text-align: right;">10,400 KiB</td>
+<td style="text-align: right;">24,272 bytes</td>
+</tr>
+<tr class="even">
+<td>0.6.0-dev</td>
+<td style="text-align: right;">2,080 KiB</td>
+<td style="text-align: right;">944 KiB</td>
+<td style="text-align: right;">24,528 bytes</td>
+</tr>
+</tbody>
+</table>
+<p>Both runs used GCC 14.2 on the same shared Linux host reporting an Intel Xeon Platinum 8573C. Each value is the median of five sampled maxima. The driver checked every byte of output. These samples can miss short peaks. Host load varied, so this comparison makes no claim about speed.</p>
+<p>Use the <a href="#reproduce">commands below</a> in each checkout. In a Git clone, <code>git worktree add --detach ../cox-baseline v0.5.0</code> creates a separate directory for the original release.</p>
+<h2 id="050-release-measurements">0.5.0 release measurements</h2>
+<p>These measurements describe one build on a shared Linux host reporting an AMD EPYC 9V74. They include subprocess startup and I/O. They do not predict speed on a phone or establish a ranking against other languages.</p>
+<h3 id="files-on-disk">Files on disk</h3>
+<table>
+<thead>
+<tr class="header">
+<th>File</th>
+<th style="text-align: right;">0.4.0</th>
+<th style="text-align: right;">0.5.0</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>x86-64 CLI, GCC 14.2 <code>-Os</code></td>
+<td style="text-align: right;">101,224 B</td>
+<td style="text-align: right;">166,856 B</td>
+</tr>
+<tr class="even">
+<td>Static ARM64 CLI, Zig 0.15.2 <code>-Oz</code></td>
+<td style="text-align: right;">127,200 B</td>
+<td style="text-align: right;">189,168 B</td>
+</tr>
+<tr class="odd">
+<td>x86-64 hello program</td>
+<td style="text-align: right;">6,356 B</td>
+<td style="text-align: right;">6,356 B</td>
+</tr>
+<tr class="even">
+<td>ARM64 hello program</td>
+<td style="text-align: right;">11,232 B</td>
+<td style="text-align: right;">11,232 B</td>
+</tr>
+</tbody>
+</table>
+<p>The x86-64 CLI grew by 65,632 bytes. It carries the VM, the front end, both CPU encoders, the CSV module, offline help and two runtime images per architecture. Reachability analysis selects the smaller image for programs using only the original primitives. A program using maps, float operations or a dotted library call includes the larger runtime. It currently includes those features together. See <a href="native.html">the native compiler</a>.</p>
+<h3 id="measured-examples">Measured examples</h3>
+<p>The table reports median elapsed milliseconds over 15 runs after three warmups per command. Each row uses the release compiler. <strong>VM</strong> includes compilation. <strong>Native</strong> runs an already-built executable. <strong>Build</strong> includes writing a fresh executable or replacing the prior output. Every run checks output. In five separate runs a Linux sampler reads <code>/proc/PID/smaps_rollup</code> and keeps the maximum RSS observed in each run. The table reports the median of those five maxima in KiB.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Program</th>
+<th style="text-align: right;">ELF bytes</th>
+<th style="text-align: right;">Build ms</th>
+<th style="text-align: right;">VM ms</th>
+<th style="text-align: right;">Native ms</th>
+<th style="text-align: right;">VM RSS KiB</th>
+<th style="text-align: right;">Native RSS KiB</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/hello.cox">Hello</a></td>
+<td style="text-align: right;">6,356</td>
+<td style="text-align: right;">0.821</td>
+<td style="text-align: right;">0.843</td>
+<td style="text-align: right;">0.321</td>
+<td style="text-align: right;">956</td>
+<td style="text-align: right;">40</td>
+</tr>
+<tr class="even">
+<td><a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/count.cox">Word count</a></td>
+<td style="text-align: right;">15,440</td>
+<td style="text-align: right;">0.813</td>
+<td style="text-align: right;">23.872</td>
+<td style="text-align: right;">14.280</td>
+<td style="text-align: right;">956</td>
+<td style="text-align: right;">56</td>
+</tr>
+<tr class="odd">
+<td><a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/plays.cox">Listening report</a></td>
+<td style="text-align: right;">24,272</td>
+<td style="text-align: right;">1.350</td>
+<td style="text-align: right;">86.073</td>
+<td style="text-align: right;">27.623</td>
+<td style="text-align: right;">9,480</td>
+<td style="text-align: right;">10,392</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Word count reads 25,000 lines containing 100,000 words. Only three distinct keys survive. More distinct words will use more memory.</li>
+<li>The report parses 50,000 CSV rows, groups 500 artists and sorts the output. It retains the whole input and parsed rows. The native version used more resident memory than the VM in this run. The two paths use different allocators.</li>
+<li>Sampled RSS includes resident program pages and private data. It excludes untouched virtual allocations and may miss brief peaks. The sampler blocks the first output write during memory checks so that very short processes can be observed. Timed runs have no such intervention. Timings below one millisecond are particularly sensitive to process launch and scheduling.</li>
+</ul>
+<h2 id="reproduce">Reproduce</h2>
+<p>Run on Linux x86-64 with a C compiler, Python 3.10+ and readable per-process memory statistics.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> release</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> bench/footprint.py build/release/cox <span class="at">--sample</span></span></code></pre></div>
+<p>The <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/bench/footprint.py">driver</a> generates both inputs in a temporary directory. Without <code>--sample</code> it reports the kernel's <code>wait4</code> high-water figure. The kernel can report zero for short runs. This is a missing measurement. The script reuses <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/bench/clock.c">clock.c</a> and <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/bench/memory.py">memory.py</a> so the timing and sampling procedures can be inspected separately.</p>
+<p>ARM64 executables were tested with QEMU for correctness. All timings here come from native x86-64 processes.</p>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>

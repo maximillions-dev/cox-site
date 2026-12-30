@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title">
+  <title id="title">Cox — small language, native code</title>
+  <rect x="1" y="1" width="1198" height="318" rx="22" fill="#0f1212" stroke="#303635" stroke-width="2"/>
+  <!-- Lettering is drawn as paths so the wordmark is independent of installed fonts. -->
+  <g fill="#e7e9e8" transform="translate(0 -20)">
+    <path d="M264 125a62 62 0 1 0 0 88l-17-17a38 38 0 1 1 0-54z"/>
+    <path d="M337 107a62 62 0 1 0 0 124 62 62 0 0 0 0-124zm0 24a38 38 0 1 1 0 76 38 38 0 0 1 0-76z" fill-rule="evenodd"/>
+    <path d="M412 109h32l26 37 26-37h32l-42 60 43 60h-32l-27-38-27 38h-32l43-60z"/>
+  </g>
+  <rect x="104" y="87" width="7" height="124" rx="3.5" fill="#c3fa68"/>
+  <text x="157" y="247" fill="#bfc9c2" font-family="ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="27" letter-spacing=".15">Small language. Native code.</text>
+  <g transform="translate(837 45)">
+    <rect width="232" height="230" rx="12" fill="#171b1b" stroke="#303635" stroke-width="2"/>
+    <path d="M16 16h200v198H16z M16 65h200M16 115h200M16 165h200M66 16v198M116 16v198M166 16v198" stroke="#262e2a" fill="none"/>
+    <!-- The same rooster used by the offline playground, on a pixel grid. -->
+    <g transform="translate(10 17) scale(4.85)" fill="#c3fa68">
+      <path fill-rule="evenodd" d="M17 18h5V9h4V6h3V2h4v4h3V2h4v8h-3v4h4v4h-5v4h-4v6h-4v3h-5v5h4v3h-8v-8h-4v-3h-4v-4H8v-5H4v4H1v-9h8v3h4v-4H9v-3H2V6h10v3h5zm13-7v4h4v-4z"/>
+    </g>
+  </g>
+</svg>

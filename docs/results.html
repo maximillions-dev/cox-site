@@ -1,0 +1,248 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>Benchmark results | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html">CLI reference</a><a href="language.html">Language reference</a><a href="standard.html">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html">Kotlin and Compose</a><a href="footprint.html">Footprint</a><a href="results.html" aria-current="page">Benchmark results</a><a href="results-0.1.html">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/results.md">View source</a></div><h1 id="cox-020-benchmarks">Cox 0.2.0 benchmarks</h1>
+<p>On this host Cox 0.2.0 built all four programs faster than rustc and used less resident memory. Its greeting and integer loop also ran faster. Rust finished the array and timestamp workloads sooner. The largest improvement over Cox 0.1.0 was the timestamp shift, down from 60.87 ms to 15.03 ms. These are small Linux command-line programs. The results tell us little about larger applications or incremental builds.</p>
+<p>Cox 0.2.0 and the earlier Cox 0.1.0 compiler measured <strong>76,648</strong> and <strong>64,328 bytes</strong> respectively. Both embed the runtime and emit static Linux executables. The file column below measures the executable produced from each sample program. It excludes shared system libraries.</p>
+<h2 id="results">Results</h2>
+<p>Each row shows medians from <strong>7 fresh builds</strong>, <strong>15 launches</strong> of the compiled program and <strong>3 separate runtime memory profiles</strong>. Build RAM is the maximum resident set reported by Linux for a single process. Run RAM is the largest resident set observed by sampling each program. Both use KiB (1,024 bytes).</p>
+<table>
+<thead>
+<tr class="header">
+<th>Program</th>
+<th>Tool</th>
+<th style="text-align: right;">Build ms</th>
+<th style="text-align: right;">Build KiB</th>
+<th style="text-align: right;">File bytes</th>
+<th style="text-align: right;">Run ms</th>
+<th style="text-align: right;">Run KiB</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>hello</td>
+<td>Cox</td>
+<td style="text-align: right;">2.571</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">5,972</td>
+<td style="text-align: right;">0.271</td>
+<td style="text-align: right;">40</td>
+</tr>
+<tr class="even">
+<td>hello</td>
+<td>Earlier Cox</td>
+<td style="text-align: right;">1.400</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">5,440</td>
+<td style="text-align: right;">0.271</td>
+<td style="text-align: right;">48</td>
+</tr>
+<tr class="odd">
+<td>hello</td>
+<td>Rust</td>
+<td style="text-align: right;">118.671</td>
+<td style="text-align: right;">83,124</td>
+<td style="text-align: right;">336,312</td>
+<td style="text-align: right;">1.255</td>
+<td style="text-align: right;">1,068</td>
+</tr>
+<tr class="even">
+<td>hello</td>
+<td>rust-script</td>
+<td style="text-align: right;">177.778</td>
+<td style="text-align: right;">82,800</td>
+<td style="text-align: right;">336,312</td>
+<td style="text-align: right;">1.292</td>
+<td style="text-align: right;">1,068</td>
+</tr>
+<tr class="odd">
+<td>hello</td>
+<td>Crisp</td>
+<td style="text-align: right;">207.739</td>
+<td style="text-align: right;">107,080</td>
+<td style="text-align: right;">336,504</td>
+<td style="text-align: right;">1.390</td>
+<td style="text-align: right;">1,064</td>
+</tr>
+<tr class="even">
+<td>hello</td>
+<td>Blood</td>
+<td style="text-align: right;">1,920.582</td>
+<td style="text-align: right;">207,120</td>
+<td style="text-align: right;">178,504</td>
+<td style="text-align: right;">0.963</td>
+<td style="text-align: right;">740</td>
+</tr>
+<tr class="odd">
+<td>loop</td>
+<td>Cox</td>
+<td style="text-align: right;">1.610</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">6,036</td>
+<td style="text-align: right;">50.405</td>
+<td style="text-align: right;">36</td>
+</tr>
+<tr class="even">
+<td>loop</td>
+<td>Earlier Cox</td>
+<td style="text-align: right;">1.501</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">5,568</td>
+<td style="text-align: right;">87.150</td>
+<td style="text-align: right;">32</td>
+</tr>
+<tr class="odd">
+<td>loop</td>
+<td>Rust</td>
+<td style="text-align: right;">114.586</td>
+<td style="text-align: right;">91,564</td>
+<td style="text-align: right;">336,848</td>
+<td style="text-align: right;">60.367</td>
+<td style="text-align: right;">1,064</td>
+</tr>
+<tr class="even">
+<td>loop</td>
+<td>rust-script</td>
+<td style="text-align: right;">193.093</td>
+<td style="text-align: right;">91,688</td>
+<td style="text-align: right;">336,848</td>
+<td style="text-align: right;">61.119</td>
+<td style="text-align: right;">1,068</td>
+</tr>
+<tr class="odd">
+<td>loop</td>
+<td>Crisp</td>
+<td style="text-align: right;">220.030</td>
+<td style="text-align: right;">103,384</td>
+<td style="text-align: right;">336,848</td>
+<td style="text-align: right;">60.841</td>
+<td style="text-align: right;">1,064</td>
+</tr>
+<tr class="even">
+<td>loop</td>
+<td>Blood</td>
+<td style="text-align: right;">2,358.159</td>
+<td style="text-align: right;">212,772</td>
+<td style="text-align: right;">207,176</td>
+<td style="text-align: right;">62.490</td>
+<td style="text-align: right;">772</td>
+</tr>
+<tr class="odd">
+<td>array</td>
+<td>Cox</td>
+<td style="text-align: right;">2.560</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">6,420</td>
+<td style="text-align: right;">13.462</td>
+<td style="text-align: right;">7,852</td>
+</tr>
+<tr class="even">
+<td>array</td>
+<td>Earlier Cox</td>
+<td style="text-align: right;">2.593</td>
+<td style="text-align: right;">768</td>
+<td style="text-align: right;">6,016</td>
+<td style="text-align: right;">46.792</td>
+<td style="text-align: right;">7,848</td>
+</tr>
+<tr class="odd">
+<td>array</td>
+<td>Rust</td>
+<td style="text-align: right;">148.520</td>
+<td style="text-align: right;">99,560</td>
+<td style="text-align: right;">337,312</td>
+<td style="text-align: right;">10.006</td>
+<td style="text-align: right;">8,880</td>
+</tr>
+<tr class="even">
+<td>array</td>
+<td>rust-script</td>
+<td style="text-align: right;">234.586</td>
+<td style="text-align: right;">99,944</td>
+<td style="text-align: right;">337,312</td>
+<td style="text-align: right;">8.928</td>
+<td style="text-align: right;">8,880</td>
+</tr>
+<tr class="odd">
+<td>array</td>
+<td>Crisp</td>
+<td style="text-align: right;">304.579</td>
+<td style="text-align: right;">111,748</td>
+<td style="text-align: right;">337,872</td>
+<td style="text-align: right;">10.212</td>
+<td style="text-align: right;">9,012</td>
+</tr>
+<tr class="even">
+<td>array</td>
+<td>Blood</td>
+<td style="text-align: right;">2,083.136</td>
+<td style="text-align: right;">213,032</td>
+<td style="text-align: right;">215,368</td>
+<td style="text-align: right;">9.101</td>
+<td style="text-align: right;">8,716</td>
+</tr>
+<tr class="odd">
+<td>shift</td>
+<td>Cox</td>
+<td style="text-align: right;">2.009</td>
+<td style="text-align: right;">896</td>
+<td style="text-align: right;">11,412</td>
+<td style="text-align: right;">15.031</td>
+<td style="text-align: right;">60</td>
+</tr>
+<tr class="even">
+<td>shift</td>
+<td>Earlier Cox</td>
+<td style="text-align: right;">1.690</td>
+<td style="text-align: right;">896</td>
+<td style="text-align: right;">12,288</td>
+<td style="text-align: right;">60.874</td>
+<td style="text-align: right;">84</td>
+</tr>
+<tr class="odd">
+<td>shift</td>
+<td>Rust</td>
+<td style="text-align: right;">474.201</td>
+<td style="text-align: right;">118,444</td>
+<td style="text-align: right;">354,376</td>
+<td style="text-align: right;">4.460</td>
+<td style="text-align: right;">1,100</td>
+</tr>
+<tr class="even">
+<td>shift</td>
+<td>rust-script</td>
+<td style="text-align: right;">552.944</td>
+<td style="text-align: right;">118,600</td>
+<td style="text-align: right;">354,376</td>
+<td style="text-align: right;">4.343</td>
+<td style="text-align: right;">1,100</td>
+</tr>
+</tbody>
+</table>
+<p><a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/bench/raw.csv">Raw trials</a> · <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/bench/medians.csv">Medians and timing ranges</a> · <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/bench/cases">Source programs</a> · <a href="results-0.1.html">Earlier release report</a></p>
+<h2 id="what-ran">What ran</h2>
+<ul>
+<li><strong>hello</strong> prints one fixed greeting. Launch overhead dominates this case.</li>
+<li><strong>loop</strong> applies a dependent 64-bit integer recurrence 10 million times.</li>
+<li><strong>array</strong> fills one million 64-bit integers and sums them in a permuted order. The payload alone occupies 8,000,000 bytes. Crisp appends zeros to initialize its array. Blood uses unsigned indexes.</li>
+<li><strong>shift</strong> moves timestamps in 10,000 generated UTF-8 lyrics lines by −250 ms. Inputs include metadata, repeated timestamps and accents. Buffering and string allocation affect this whole-program result. Only Cox and the Rust variants have ports of this workload here.</li>
+</ul>
+<p>The shared Debian 13 x86-64 host reported an Intel Xeon Platinum 8573C. Cox used GCC 14.2 and GNU binutils for the compiler's own release build. For each sample, Cox wrote an ELF file directly.</p>
+<ul>
+<li><strong>Rust</strong> with rustc 1.101.0, LLVM 23.1.8 and the standard library. The flags were <code>--edition=2021 -C opt-level=3 -C panic=abort -C overflow-checks=yes -C strip=symbols</code>. The explicit overflow checks match Cox's checked arithmetic.</li>
+<li><strong>rust-script 0.36.0</strong> with Cargo 1.101.0, the same Rust source and a fresh release cache per build. Panic, overflow and stripping settings matched the Rust baseline. <code>--wrapper /bin/echo</code> returned the built executable's path. Run time measures launching that executable directly, excluding the script runner.</li>
+<li><strong>Crisp 1.16.0</strong>, a Rust transpiler. The driver times <code>crisp emit</code> and the same rustc command in sequence, sums their times and reports the larger memory value.</li>
+<li><strong>Anomaly Blood 0.0.25</strong>, store vintage <code>e480e909</code>, with Clang 19.1.7. This is a separate compiler. The driver invokes <code>blood build --release</code>.</li>
+</ul>
+<h2 id="reading-the-numbers">Reading the numbers</h2>
+<p>After a warmup, the driver shuffled tool and workload order each round with seed 8843. Builds had nine logical CPUs available and fresh output directories. Native runs used a single logical CPU after another warmup. A small C launcher measured elapsed time from fork through exit. Each executable's stdout was checked byte for byte, including the memory profiles. Input generation and copying binaries were outside the timer. Filesystem caches stayed warm. All trials are included. Scheduling noise on this shared host can outweigh small differences.</p>
+<p>Linux <code>wait4</code> reports a high-water RSS for the largest individual process in a build, so the build column can understate the combined cost of parallel tools. Accounting is coarse for tiny programs. The supplemental <code>profile</code> phase sampled proportional memory for the compiler process group three times per case. <code>group_pss_kib</code> can miss short spikes and workers outside that group.</p>
+<p>Tiny executables sometimes report zero RAM via <code>wait4</code>. The <code>snapshot</code> phase instead polls <code>/proc/PID/smaps_rollup</code> and holds the first stdout write with a full pipe before draining it. RSS includes shared pages in full. The CSV also includes proportional and private memory at the largest observed RSS. Sampling can miss brief peaks. For example, Cox 0.2.0 released its array before flushing stdout. The first write showed only 36 KiB, while the live program reached 7,852 KiB. The table uses the latter.</p>
+<h2 id="reproduce">Reproduce</h2>
+<p>Use x86-64 Linux, a readable <code>/proc</code> including the child process's <code>syscall</code> and <code>smaps_rollup</code> files, Python 3.10+, a C compiler, GNU Make, GNU binutils and an installed Rust toolchain. Run from the repository root.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> release</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> bench/run.py</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> bench/table.py build/bench/medians.csv</span></code></pre></div>
+<p>The default command compares this checkout with rustc and writes fresh CSV files to <code>build/bench/</code>. To repeat all rows, install the optional tools above on <code>PATH</code> and point <code>--previous</code> at a Cox 0.1.0 release binary.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> bench/run.py <span class="at">--previous</span> /path/to/cox-0.1.0/cox <span class="at">--rust-script</span> <span class="at">--crisp</span> <span class="at">--blood</span></span></code></pre></div>
+<p>The driver uses local tools and offline Cargo. It accepts <code>--dest</code>, <code>--builds</code>, <code>--runs</code>, and <code>--profiles</code> for other output directories or sample counts. <code>make bench</code> runs a separate Cox-only smoke benchmark.</p>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>

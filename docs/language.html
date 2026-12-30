@@ -1,0 +1,457 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>Language reference | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html">CLI reference</a><a href="language.html" aria-current="page">Language reference</a><a href="standard.html">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html">Kotlin and Compose</a><a href="footprint.html">Footprint</a><a href="results.html">Benchmark results</a><a href="results-0.1.html">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/language.md">View source</a></div><h1 id="cox-language-reference">Cox language reference</h1>
+<p>Cox programs are plain text files with the <code>.cox</code> extension. The compiler ignores one optional UTF-8 byte order mark at the start of each source file, including imports and source read from stdin. The first character after the mark is column 1. This guide describes the behavior of the included compiler. The examples below are complete programs unless marked as fragments.</p>
+<h2 id="first-program">First program</h2>
+<pre class="cox"><code>fn greet(name: str) -&gt; str {
+    return &quot;Hello, &quot; + name + &quot;!&quot;
+}
+
+fn main() {
+    let who = get(args(), 0) or &quot;world&quot;
+    who |&gt; greet() |&gt; println()
+}
+
+test &quot;greet a friend&quot; {
+    assert(greet(&quot;Max&quot;) == &quot;Hello, Max!&quot;)
+}</code></pre>
+<p>Save the file as <code>greet.cox</code>. Run <code>cox run greet.cox Max</code> and <code>cox test greet.cox</code>. A program starts at <code>fn main()</code> or <code>fn main() -&gt; int</code>. A function without a result annotation produces unit. A unit <code>main</code> exits with zero. An integer <code>main</code> supplies the low eight bits of the process status.</p>
+<p>Names use ASCII letters, digits and underscores, beginning with a letter or underscore. Names are case sensitive. Use <code>//</code> for a line comment and <code>/* ... */</code> for a block comment. Block comments nest.</p>
+<p>Cox treats LF, CRLF and a lone CR as one newline each. A newline ends a simple statement or a line comment. Use <code>;</code> to put several statements on one line. Before <code>}</code> the separator is optional. A line may end after an operator or comma. A leading <code>|&gt;</code> or <code>or</code> also continues the previous expression. Keep a call's opening parenthesis on the same line as its name.</p>
+<h2 id="exported-functions">Exported functions</h2>
+<p>The declaration <code>export fn</code> exposes a function to a host program. The function remains callable inside Cox. A module used only as a library can omit <code>main</code>. Exports may take up to 100 parameters of type <code>int</code>, <code>float</code>, <code>str</code> or <code>bool</code>. A result is required and can be any of these types or a nonempty struct containing only these types. Exporting <code>main</code> is an error.</p>
+<pre class="cox"><code>struct Duration { minutes: int, seconds: int }
+
+export fn duration(total: int) -&gt; Duration {
+    assert(total &gt;= 0)
+    return Duration(total / 60, total % 60)
+}
+
+test &quot;minutes and seconds&quot; {
+    assert(duration(100).seconds == 40)
+}</code></pre>
+<p><code>cox exports FILE</code> prints a JSON interface for the checked module and its imports. <code>cox build --export duration FILE -o duration.o</code> produces a linkable object for one function. See the <a href="kotlin.html">Kotlin guide</a> for the host API, error handling and constraints.</p>
+<h2 id="one-expression-at-a-time">One expression at a time</h2>
+<p><code>cox eval</code> evaluates one expression. The result must be printable (<code>int</code>, <code>bool</code> or <code>str</code>) or unit. Printable values get a trailing newline. Unit expressions such as <code>print("ok")</code> perform their own output. Pass further arguments after the expression to populate <code>args()</code>. A trailing semicolon is optional.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> eval <span class="st">&#39;6 * 7&#39;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> eval <span class="st">&#39;join(args(), &quot; + &quot;)&#39;</span> one two</span></code></pre></div>
+<p><code>cox each</code> compiles its expression once. Each call to <code>line()</code> by the surrounding loop supplies a new <code>it</code> string and a one-based <code>nr</code> integer. Counted lines include empty and skipped lines. The explicit <code>or continue</code> skips bad rows, while <code>or break</code> ends processing. An extra <code>line()</code> in the expression consumes an additional row of stdin.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;3\nskip\n7\n&#39;</span> <span class="kw">|</span> <span class="ex">./cox</span> each <span class="st">&#39;text(nr) + &quot;. &quot; + text((parse_int(it) or continue) * 2)&#39;</span></span></code></pre></div>
+<p>This prints <code>1. 6</code> and <code>3. 14</code>. Use single quotes in a POSIX shell to pass the expression literally. Cox parses the expression directly. It does not evaluate shell syntax.</p>
+<p>On ARM64 or x86-64 Linux, <code>build --each</code> and <code>build --eval</code> compile those same expressions to executable files. Both require an explicit <code>-o</code> destination.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> build <span class="at">--each</span> <span class="st">&#39;(parse_int(it) or continue) * 2&#39;</span> <span class="at">-o</span> double</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;4\nbad\n21\n&#39;</span> <span class="kw">|</span> <span class="ex">./double</span></span></code></pre></div>
+<p>Use <code>-</code> wherever a source filename is expected in <code>run</code>, <code>check</code>, <code>test</code>, <code>ir</code> or <code>build</code> to read source through EOF from stdin. A program that itself reads stdin should use a source file instead.</p>
+<h2 id="values-and-bindings">Values and bindings</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Type</th>
+<th>Example</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>int</code></td>
+<td><code>42</code>, <code>-5</code>, <code>1_000</code>, <code>0x2a</code></td>
+<td>Checked signed 64-bit integer</td>
+</tr>
+<tr class="even">
+<td><code>float</code></td>
+<td><code>3.5</code>, <code>1e-3</code>, <code>6.02e23</code></td>
+<td>Finite IEEE 754 binary64</td>
+</tr>
+<tr class="odd">
+<td><code>map[T]</code></td>
+<td><code>{"plays": 3}</code></td>
+<td>Insertion-ordered string keys and values of one type</td>
+</tr>
+<tr class="even">
+<td><code>bool</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td>Boolean</td>
+</tr>
+<tr class="odd">
+<td><code>str</code></td>
+<td><code>"Olá"</code></td>
+<td>Immutable sequence of bytes</td>
+</tr>
+<tr class="even">
+<td><code>[T]</code></td>
+<td><code>[10, 20]</code></td>
+<td>List of one element type</td>
+</tr>
+<tr class="odd">
+<td><code>T?</code></td>
+<td><code>some(1)</code>, <code>none</code></td>
+<td>Optional value</td>
+</tr>
+<tr class="even">
+<td>A struct name</td>
+<td><code>Track("Farol", 174)</code></td>
+<td>Record with named fields</td>
+</tr>
+<tr class="odd">
+<td>An enum name</td>
+<td><code>Job.Running(72)</code></td>
+<td>Tagged variant with an optional payload</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>let</code> for an immutable binding and <code>var</code> for a mutable one. Both require an initial value. An annotation is necessary when the value alone cannot identify its type, such as an empty list or <code>none</code>. There are no implicit conversions. A module-level <code>const</code> takes one string, integer, float or boolean literal.</p>
+<pre class="cox"><code>const SECONDS = 60
+
+struct Track { title: str, duration: int }
+
+fn main() {
+    var song = Track(&quot;Farol&quot;, 2 * SECONDS + 54)
+    let saved = song
+    song.title += &quot; (live)&quot;
+    song.duration += 12
+
+    var tracks: [Track] = []
+    tracks = push(tracks, song)
+    println(saved.title, &quot; / &quot;, tracks[0].title)
+    assert(saved.duration == 174)
+}</code></pre>
+<p>Struct constructors take arguments in field order. Read a field with <code>.name</code>. An assignment can target a mutable local, one of its fields, or one of its list or map elements. To edit a field inside a list of structs, copy the item into a mutable local, update it and assign it back. The compound assignments are <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code> and <code>%=</code>. The index is evaluated once.</p>
+<p>Bindings are scoped to braces. A nested block can shadow a binding. A duplicate in the same scope is an error. Parameters and loop bindings are immutable.</p>
+<h3 id="copying">Copying</h3>
+<p>Values behave as independent copies. The runtime shares heap storage internally and copies it on mutation if another owner still exists. This applies to lists, maps, records and their nested values. A straight-line assignment like <code>xs = push(xs, x)</code> can reuse the existing capacity when <code>xs</code> is uniquely owned. A shared list or a more complex expression may allocate a copy. Keeping a snapshot during a loop can affect cost.</p>
+<p>Reference counts release objects when the last owner goes away. Releasing a long chain uses an iterative worklist. There is no tracing garbage collector, manual allocation API or source-level reference type.</p>
+<h2 id="floats">Floats</h2>
+<pre class="cox"><code>fn beat_ms(bpm: float) -&gt; float {
+    assert(bpm &gt; 0.0)
+    return 60_000.0 / bpm
+}
+
+test &quot;half beats per minute&quot; {
+    assert(beat_ms(62.5) == 960.0)
+    assert(5 / 2 == 2 &amp;&amp; 5.0 / 2.0 == 2.5)
+    assert(int(-3.75) == -3)
+    assert((parse_float(&quot;6.25e1&quot;) or 0.0) == 62.5)
+}</code></pre>
+<p>Use digits on both sides of the decimal point, or an exponent such as <code>1e3</code>. Source literals allow underscores between digits. <code>parse_float</code> accepts an optional leading sign and a decimal exponent, with no underscores or surrounding whitespace. A malformed string or overflowing value gives <code>none</code>. Values too small to represent can round to signed zero.</p>
+<p>Use <code>float(n)</code> to mix an integer with a float. Above 2^53, some integers lose precision in binary64. <code>int(x)</code> truncates toward zero and checks range. Division by either signed zero traps. Overflow traps instead of producing infinity. The remainder operator <code>%</code> takes integers only. <code>text(x)</code> emits a round-tripping decimal and preserves the sign of zero. Use a tolerance such as <code>math.abs(a - b) &lt; 1e-9</code> when comparing approximate values.</p>
+<h2 id="maps">Maps</h2>
+<pre class="cox"><code>fn main() {
+    var prices = {&quot;tea&quot;: 2.5, &quot;water&quot;: 1.0}
+    let yesterday = prices
+    prices[&quot;tea&quot;] += 0.25
+    prices[&quot;juice&quot;] = 3.0
+    for name, price in prices {
+        println(name, &quot; &quot;, price)
+    }
+    assert(yesterday[&quot;tea&quot;] == 2.5)
+    assert(!has(yesterday, &quot;juice&quot;))
+}</code></pre>
+<p>The type <code>map[float]</code> means string keys and float values. For an empty map write <code>var prices: map[float] = {}</code>. Nonempty literals infer their value type. A later occurrence of a key overwrites its value and preserves its place in the insertion order.</p>
+<p>Use <code>m[key]</code> for a required value and <code>get(m, key) or fallback</code> if a key may be absent. Indexing a missing key traps. A plain assignment inserts or updates. A compound assignment requires the key to exist. An index expression is evaluated once. <code>for k in m</code> visits the keys in order and <code>for k, v in m</code> visits pairs. Iteration sees the snapshot taken at loop entry. The <a href="standard.html#maps">standard library guide</a> covers removal, keys and values.</p>
+<h2 id="enums-and-match">Enums and match</h2>
+<p>An enum represents one of a fixed set of variants. A variant can be empty or carry one typed value. For multiple fields, define a struct and use that as the payload.</p>
+<pre class="cox"><code>enum Job { Waiting, Running(int), Failed(str) }
+
+fn describe(job: Job) -&gt; str {
+    return match job {
+        Waiting =&gt; &quot;queued&quot;,
+        Running(n) =&gt; text(n) + &quot;%&quot;,
+        Failed(reason) =&gt; &quot;failed: &quot; + reason,
+    }
+}
+
+fn main() {
+    let jobs = [Job.Waiting, Job.Running(72), Job.Failed(&quot;timeout&quot;)]
+    for job in jobs { println(describe(job)) }
+}</code></pre>
+<p>A constructor needs its type name. Write <code>Job.Waiting</code> without parentheses. Inside a match on a <code>Job</code>, the patterns <code>Running(n)</code> and <code>Job.Running(n)</code> are equivalent. A captured name exists only in its arm. Use <code>Running(_)</code> to ignore the payload.</p>
+<p>The subject is evaluated once. Only the selected arm runs, and all arms must yield the same type. A comma or newline separates arms. A final <code>_</code> handles every remaining case. Duplicate patterns and arms after a complete match are errors. Explicitly listing every variant makes the compiler flag missing cases when the enum changes.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Subject</th>
+<th>Patterns</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Enum</td>
+<td>Each named variant, with a capture if it carries a value</td>
+</tr>
+<tr class="even">
+<td><code>bool</code></td>
+<td><code>true</code> and <code>false</code></td>
+</tr>
+<tr class="odd">
+<td><code>T?</code></td>
+<td><code>some(value)</code> and <code>none</code></td>
+</tr>
+<tr class="even">
+<td><code>int</code> or <code>str</code></td>
+<td>Literal values, followed by a required <code>_</code> fallback</td>
+</tr>
+</tbody>
+</table>
+<pre class="cox"><code>fn main() {
+    for s in [&quot;0&quot;, &quot;N/A&quot;, &quot;9&quot;] {
+        let result = match parse_int(s) {
+            some(n) =&gt; match n { 0 =&gt; &quot;empty&quot;, _ =&gt; text(n) },
+            none =&gt; &quot;unknown&quot;,
+        }
+        println(result)
+    }
+}</code></pre>
+<p>See <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/events.cox">events.cox</a> for a command decoder with nested matches and an embedded test.</p>
+<h3 id="handle-every-event">Handle every event</h3>
+<pre class="cox"><code>enum Event { Play(str), Seek(int), Pause }
+
+fn describe(event: Event) -&gt; str {
+    return match event {
+        Play(title) =&gt; &quot;Playing &quot; + title,
+        Seek(ms) =&gt; &quot;Jump to &quot; + text(ms) + &quot; ms&quot;,
+        Pause =&gt; &quot;Paused&quot;,
+    }
+}
+
+fn main() {
+    for event in [Event.Play(&quot;Farol&quot;), Event.Seek(1500), Event.Pause] {
+        event |&gt; describe() |&gt; println()
+    }
+}
+
+test &quot;pause has a label&quot; {
+    assert(describe(Event.Pause) == &quot;Paused&quot;)
+}</code></pre>
+<p>Add <code>Stop</code> to <code>Event</code>. The compiler points to the incomplete match and names the missing case. <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/events.cox">Try the full decoder</a>.</p>
+<h2 id="functions-and-expressions">Functions and expressions</h2>
+<p>Functions are top-level, can call each other before their definitions and can recurse. Parameter types are required. Value-returning functions need an explicit <code>return</code> on every path. The compiler treats loops conservatively, so add a return after a loop even if it appears infinite. A bare <code>return</code> exits a unit function. Call arguments evaluate from left to right before the function runs.</p>
+<p>A pipeline inserts the left value as the first argument. <code>row |&gt; trim() |&gt; split(",")</code> means <code>split(trim(row), ",")</code>. Each step evaluates its input once. Pipelines can call user functions, constructors or builtins.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Precedence, highest first</th>
+<th>Operators</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Postfix</td>
+<td>Indexing, field access, <code>?</code></td>
+</tr>
+<tr class="even">
+<td>Unary</td>
+<td><code>!</code>, unary <code>-</code></td>
+</tr>
+<tr class="odd">
+<td>Product</td>
+<td><code>*</code>, <code>/</code>, <code>%</code></td>
+</tr>
+<tr class="even">
+<td>Sum</td>
+<td><code>+</code>, <code>-</code></td>
+</tr>
+<tr class="odd">
+<td>Numeric ordering</td>
+<td><code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code></td>
+</tr>
+<tr class="even">
+<td>Equality</td>
+<td><code>==</code>, <code>!=</code></td>
+</tr>
+<tr class="odd">
+<td>Short-circuit conjunction</td>
+<td><code>&amp;&amp;</code></td>
+</tr>
+<tr class="even">
+<td>Short-circuit disjunction</td>
+<td><code>||</code></td>
+</tr>
+<tr class="odd">
+<td>Pipeline</td>
+<td><code>|&gt;</code></td>
+</tr>
+<tr class="even">
+<td>Optional fallback</td>
+<td><code>or</code></td>
+</tr>
+</tbody>
+</table>
+<p>Ordinary binary operators associate to the left. <code>or</code> associates to the right and evaluates only the required branch. Use parentheses to combine a fallback with an outer expression, as in <code>10 + (parse_int(s) or 0)</code>. Integer division truncates toward zero. Remainders have the dividend's sign. Dividing or taking the remainder of the minimum integer by <code>-1</code> traps, as does division by zero. Integer operations trap on overflow. Equality compares integers, floats, booleans and string bytes. <code>+</code> also concatenates two strings.</p>
+<h3 id="missing-data">Missing data</h3>
+<p>A <code>T?</code> is either <code>some(value)</code> or <code>none</code>. Unwrap it with a fallback or propagate absence to a caller.</p>
+<pre class="cox"><code>fn paired(s: str) -&gt; int? {
+    let sides = split(s, &quot;:&quot;)
+    if len(sides) != 2 { return none }
+    let left = parse_int(sides[0])?
+    let right = parse_int(sides[1])?
+    return some(left + right)
+}
+
+fn main() -&gt; int {
+    let raw = get(args(), 0) or return 2
+    let answer = paired(raw) or return 1
+    println(answer)
+    return 0
+}</code></pre>
+<p>With <code>12:30</code> the program prints <code>42</code>. Missing input exits with status 2. A malformed pair exits with status 1. The postfix <code>?</code> returns <code>none</code> from the enclosing function on failure, so that function's result must be optional. A present zero, empty string or <code>false</code> still counts as present.</p>
+<h2 id="control-flow">Control flow</h2>
+<p>Conditions must be booleans. Use <code>if</code> with optional <code>else if</code> and <code>else</code>, <code>while</code>, and <code>for</code>. A range loop evaluates both bounds once and runs from the lower bound up to, excluding, the upper bound. A reversed range has no iterations. The loop counter does not allocate a list. Iterating over a list uses a snapshot taken when entering the loop. An optional first name receives the zero-based index.</p>
+<pre class="cox"><code>fn main() {
+    var lines: [str] = []
+    while true {
+        let row = line() or break
+        if trim(row) == &quot;&quot; { continue }
+        lines = push(lines, row)
+    }
+    for i, row in lines {
+        println(i + 1, &quot;  &quot;, row)
+    }
+}</code></pre>
+<p><code>break</code> leaves the innermost loop and <code>continue</code> skips to its next iteration. Both can serve as optional fallbacks. The same rules work in the output expression of a comprehension.</p>
+<h3 id="list-comprehensions">List comprehensions</h3>
+<p>A comprehension builds a new list in iteration order. The optional <code>if</code> guard is checked before the expression after <code>=&gt;</code>. The output type is inferred from that expression, even for empty inputs.</p>
+<pre class="cox"><code>fn main() {
+    let data = [&quot;12&quot;, &quot;?&quot;, &quot; 7 &quot;, &quot;0&quot;, &quot;3&quot;]
+    let numbers = [for s in data =&gt; parse_int(trim(s)) or continue]
+    let labels = [for n in numbers if n &gt; 0 =&gt; &quot;#&quot; + text(n)]
+    let squares = [for i in 0..5 =&gt; i * i]
+
+    println(join(labels, &quot;, &quot;))
+    assert(squares[4] == 16)
+}</code></pre>
+<p>The output is <code>#12, #7, #3</code>. Use <code>or break</code> instead to keep only the prefix up to the first invalid number.</p>
+<h2 id="imports-and-tests">Imports and tests</h2>
+<p><code>use "std/csv"</code> loads a bundled source module. The <a href="standard.html">standard library</a> also provides six namespaces available without imports. <code>use "lib/clock.cox"</code> loads declarations relative to the importing source file. Each canonical path loads once per compilation. All files in the program share a global namespace, so duplicate names fail the build. The CLI does no network resolution. Paths passed to <code>read</code> instead use the running process's working directory.</p>
+<p>Top-level <code>test "name" { ... }</code> blocks can call the same functions as the program. The compiler checks test bodies even during a regular build. <code>cox test</code> runs them in declaration order, including imported files, without calling <code>main</code>. A failed assertion reports its source line and stops the run. Native builds omit test-only code and literals.</p>
+<h2 id="builtins">Builtins</h2>
+<p><code>T</code> below stands for the inferred element or payload type. Unit functions produce no storable value.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Call</th>
+<th>Result</th>
+<th>Details</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>print(values...)</code>, <code>println(values...)</code></td>
+<td>unit</td>
+<td>Write integers, floats, strings and booleans with no inserted separator. The latter adds LF.</td>
+</tr>
+<tr class="even">
+<td><code>flush()</code></td>
+<td>unit</td>
+<td>Write pending standard output. Terminal output is immediate. Redirected output is buffered and flushed before blocking reads, on exit and before runtime diagnostics.</td>
+</tr>
+<tr class="odd">
+<td><code>assert(condition)</code></td>
+<td>unit</td>
+<td>Fail at the call's line when false.</td>
+</tr>
+<tr class="even">
+<td><code>args()</code></td>
+<td><code>[str]</code></td>
+<td>Program arguments excluding the executable or source filename.</td>
+</tr>
+<tr class="odd">
+<td><code>line()</code></td>
+<td><code>str?</code></td>
+<td>Read standard input up to LF. Remove the LF and any preceding CR. EOF or read error yields none.</td>
+</tr>
+<tr class="even">
+<td><code>read(path)</code></td>
+<td><code>str?</code></td>
+<td>Read a complete file. Open errors, read errors and paths containing NUL yield none.</td>
+</tr>
+<tr class="odd">
+<td><code>some(value)</code></td>
+<td><code>T?</code></td>
+<td>Wrap a value.</td>
+</tr>
+<tr class="even">
+<td><code>int(x)</code>, <code>float(n)</code></td>
+<td><code>int</code> or <code>float</code></td>
+<td>Explicit numeric conversions.</td>
+</tr>
+<tr class="odd">
+<td><code>parse_float(s)</code></td>
+<td><code>float?</code></td>
+<td>Parse decimal text with optional sign and exponent.</td>
+</tr>
+<tr class="even">
+<td><code>parse_int(s)</code></td>
+<td><code>int?</code></td>
+<td>Parse decimal ASCII with optional sign. Spaces, underscores, invalid digits or overflow yield none.</td>
+</tr>
+<tr class="odd">
+<td><code>text(value)</code></td>
+<td><code>str</code></td>
+<td>Convert an integer, float or boolean, or pass a string through.</td>
+</tr>
+<tr class="even">
+<td><code>len(s)</code>, <code>len(xs)</code></td>
+<td><code>int</code></td>
+<td>Byte length of a string or number of list or map entries.</td>
+</tr>
+<tr class="odd">
+<td><code>trim(s)</code></td>
+<td><code>str</code></td>
+<td>Strip ASCII whitespace from both ends.</td>
+</tr>
+<tr class="even">
+<td><code>slice(s, start, end)</code></td>
+<td><code>str</code></td>
+<td>Byte interval with an exclusive end. Bounds must be ordered and valid.</td>
+</tr>
+<tr class="odd">
+<td><code>contains(s, part)</code></td>
+<td><code>bool</code></td>
+<td>Case-sensitive byte substring test. The empty substring always matches.</td>
+</tr>
+<tr class="even">
+<td><code>split(s, sep)</code></td>
+<td><code>[str]</code></td>
+<td>Split by a non-overlapping separator, retaining empty fields. An empty separator splits into bytes.</td>
+</tr>
+<tr class="odd">
+<td><code>join(parts, sep)</code></td>
+<td><code>str</code></td>
+<td>Concatenate a list of strings with a separator.</td>
+</tr>
+<tr class="even">
+<td><code>chr(i)</code></td>
+<td><code>str</code></td>
+<td>One byte in the range 0 through 255.</td>
+</tr>
+<tr class="odd">
+<td><code>get(xs, i)</code></td>
+<td><code>T?</code></td>
+<td>Missing or negative list index yields none.</td>
+</tr>
+<tr class="even">
+<td><code>push(xs, value)</code></td>
+<td><code>[T]</code></td>
+<td>Return a list with one additional item. Bind the result to keep it.</td>
+</tr>
+<tr class="odd">
+<td><code>repeat(value, n)</code></td>
+<td><code>[T]</code></td>
+<td>Construct a list with n copies. A negative count traps.</td>
+</tr>
+<tr class="even">
+<td><code>range(start, end)</code></td>
+<td><code>[int]</code></td>
+<td>Materialize a half-open increasing range as a list.</td>
+</tr>
+</tbody>
+</table>
+<p>Direct <code>xs[i]</code> or <code>s[i]</code> indexing checks bounds. A string index returns the unsigned integer value of a single byte. UTF-8 text works as bytes. Slicing in the middle of a character can create invalid UTF-8. String literals support <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\0</code>, <code>\\</code>, <code>\"</code> and <code>\xHH</code>. A NUL byte remains part of the string.</p>
+<h2 id="limits-and-failures">Limits and failures</h2>
+<ul>
+<li>Each file can be up to 8 MiB. An identifier can contain 128 bytes, a struct 63 fields, an enum 63 variants, a match 256 arms and a call 255 arguments. The compiler bounds parser and type nesting at 192 and its arena at 512 MiB.</li>
+<li>The runtime allows 2,048 call frames including the entry function and 262,144 eight-byte slots across all frames. Runtime objects have a combined 256 MiB allocation budget. Capacity and temporary copies count toward this budget. It is separate from total process memory.</li>
+<li>Compile errors report a file, line, byte column and caret. A misspelled function or variable may include a suggested correction. Runtime faults print the line and reason to standard error and terminate with status 1. Invalid CLI invocations use status 2. These codes may overlap with a program's own chosen exit status.</li>
+<li>This release is single-threaded. Code can read files accessible to its process. The VM does not provide a security boundary.</li>
+</ul>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>

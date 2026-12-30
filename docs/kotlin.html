@@ -1,0 +1,126 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>Kotlin and Compose | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html">CLI reference</a><a href="language.html">Language reference</a><a href="standard.html">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html" aria-current="page">Kotlin and Compose</a><a href="footprint.html">Footprint</a><a href="results.html">Benchmark results</a><a href="results-0.1.html">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/kotlin.md">View source</a></div><h1 id="use-cox-in-a-kotlin-app">Use Cox in a Kotlin app</h1>
+<p>The Kotlin bridge is experimental. Use a Cox library for pure calculations. Keep controls, state, coroutines, files and Android services in Kotlin. The same library runs in a plain Linux JVM or an Android app. Jetpack Compose support is optional.</p>
+<h2 id="write-a-library">Write a library</h2>
+<p>Save this module as <code>beat.cox</code>. The entry points are ordinary Cox functions, usable from other Cox code and tests. There is no <code>main</code> requirement.</p>
+<pre class="cox"><code>struct Beat { period: float, fast: bool, label: str }
+
+export fn beat(bpm: float) -&gt; Beat {
+    assert(bpm &gt;= 30.0 &amp;&amp; bpm &lt;= 300.0)
+    return Beat(60000.0 / bpm, bpm &gt; 140.0, text(bpm) + &quot; BPM&quot;)
+}
+
+test &quot;fractional and whole tempos&quot; {
+    assert(beat(120.0).period == 500.0)
+    assert(beat(62.5).period == 960.0)
+}</code></pre>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> test beat.cox</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> exports beat.cox</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> build <span class="at">--target</span> arm64 <span class="at">--export</span> beat beat.cox <span class="at">-o</span> build/beat.o</span></code></pre></div>
+<p><code>cox exports</code> prints the checked JSON interface, including ordered arguments and record fields. The last command emits a relocatable ELF object with the global symbol <code>cox_export_beat</code>. The Kotlin generator runs these steps for each target.</p>
+<h2 id="add-it-to-an-android-app">Add it to an Android app</h2>
+<p>Start with an Android application module that already compiles Kotlin. For Compose helpers, enable the Compose compiler and add the Compose runtime. Build on x86-64 Linux with GNU Make, a C11 compiler, Python 3.10+, Android SDK and the Linux NDK. The <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/compose/README.md">sample app</a> pins working versions.</p>
+<p>For example, place the Cox checkout at <code>tools/cox</code> relative to your Android project and the module above in <code>app/src/main/cox/beat.cox</code>. Append this block to <code>app/build.gradle</code>.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode groovy"><code class="sourceCode groovy"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>ext<span class="op">.</span>coxModule <span class="op">=</span> <span class="op">[</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    root<span class="op">:</span> rootProject<span class="op">.</span><span class="fu">file</span><span class="op">(</span><span class="st">&#39;tools/cox&#39;</span><span class="op">),</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    source<span class="op">:</span> <span class="fu">file</span><span class="op">(</span><span class="st">&#39;src/main/cox/beat.cox&#39;</span><span class="op">),</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    packageName<span class="op">:</span> <span class="st">&#39;example.music&#39;</span><span class="op">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    module<span class="op">:</span> <span class="st">&#39;ClockEngine&#39;</span><span class="op">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    library<span class="op">:</span> <span class="st">&#39;clockengine&#39;</span><span class="op">,</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    compose<span class="op">:</span> <span class="kw">true</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="op">]</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>apply from<span class="op">:</span> rootProject<span class="op">.</span><span class="fu">file</span><span class="op">(</span><span class="st">&#39;tools/cox/bridge/cox.gradle&#39;</span><span class="op">)</span></span></code></pre></div>
+<p>For Kotlin DSL use the same Gradle script from <code>app/build.gradle.kts</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode kotlin"><code class="sourceCode kotlin"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>extra<span class="op">[</span><span class="st">&quot;coxModule&quot;</span><span class="op">]</span> <span class="op">=</span> mapOf<span class="op">(</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;root&quot;</span> to rootProject<span class="op">.</span>file<span class="op">(</span><span class="st">&quot;tools/cox&quot;</span><span class="op">),</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;source&quot;</span> to file<span class="op">(</span><span class="st">&quot;src/main/cox/beat.cox&quot;</span><span class="op">),</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;packageName&quot;</span> to <span class="st">&quot;example.music&quot;</span><span class="op">,</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;module&quot;</span> to <span class="st">&quot;ClockEngine&quot;</span><span class="op">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;library&quot;</span> to <span class="st">&quot;clockengine&quot;</span><span class="op">,</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;compose&quot;</span> to <span class="kw">true</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="op">)</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>apply<span class="op">(</span>from <span class="op">=</span> rootProject<span class="op">.</span>file<span class="op">(</span><span class="st">&quot;tools/cox/bridge/cox.gradle&quot;</span><span class="op">))</span></span></code></pre></div>
+<p>Set <code>android.ndkVersion</code> or export <code>ANDROID_NDK_HOME</code>. The sample uses NDK 28.2.13676358. Use <code>minSdk</code> 26 or above. Restrict the application to <code>arm64-v8a</code> and <code>x86_64</code> with <code>ndk.abiFilters</code>. Packaging 32-bit dependencies can otherwise advertise an unsupported ABI. This first Gradle script supports one library per app module, shared between variants. Use <code>use</code> inside the Cox entry file to group related sources. By default the script regenerates bindings on each build so that edits to imported files are picked up. For incremental builds set <code>sourceRoot</code> to the common ancestor of the entry file and every imported source, as in the sample.</p>
+<p>Run <code>./gradlew :app:generateCoxBindings</code> to inspect the files under <code>app/build/generated/cox</code>. An ordinary <code>assembleDebug</code> or <code>assembleRelease</code> includes this step, the Kotlin sources, the shared libraries and R8 rules. Use a unique package, module name and native library name for each app dependency.</p>
+<h2 id="call-it-from-kotlin">Call it from Kotlin</h2>
+<div class="sourceCode" id="cb5"><pre class="sourceCode kotlin"><code class="sourceCode kotlin"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">androidx</span><span class="op">.</span><span class="im">compose</span><span class="op">.</span><span class="im">material3</span><span class="op">.</span><span class="im">Text</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">androidx</span><span class="op">.</span><span class="im">compose</span><span class="op">.</span><span class="im">runtime</span><span class="op">.</span><span class="im">Composable</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">example</span><span class="op">.</span><span class="im">music</span><span class="op">.</span><span class="im">ClockEngine</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="im">example</span><span class="op">.</span><span class="im">music</span><span class="op">.</span><span class="im">rememberClockEngineBeat</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kw">fun</span> <span class="fu">beatLabel</span><span class="op">(</span><span class="va">bpm</span><span class="op">:</span> <span class="dt">Double</span><span class="op">):</span> <span class="dt">String</span> <span class="op">=</span> ClockEngine<span class="op">.</span>beat<span class="op">(</span>bpm<span class="op">).</span>label</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="at">@Composable</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="kw">fun</span> <span class="fu">BeatReadout</span><span class="op">(</span><span class="va">bpm</span><span class="op">:</span> <span class="dt">Double</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">val</span> <span class="va">result</span> <span class="op">=</span> rememberClockEngineBeat<span class="op">(</span>bpm<span class="op">)</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>    Text<span class="op">(</span>result<span class="op">.</span>label <span class="op">+</span> <span class="st">&quot; · &quot;</span> <span class="op">+</span> result<span class="op">.</span>period <span class="op">+</span> <span class="st">&quot; ms&quot;</span><span class="op">)</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>ClockEngine.beat(120.0)</code> returns a <code>ClockEngine.Beat</code> data class. Its <code>period</code> property is a Kotlin <code>Double</code> in milliseconds. Cox <code>float</code> uses the same 64-bit representation, so the bridge preserves fractional tempos such as <code>62.5</code>. The generated <code>rememberClockEngineBeat</code> caches the call by its parameters within the current composition. Changing the BPM recalculates the value. This avoids repeating the calculation on unrelated recompositions. Use the ordinary function in event handlers and for background work. Keep these calls short on the UI thread. They are synchronous and have no cancellation or time limit. For expensive calculations use a worker such as <code>Dispatchers.Default</code> and expose the result as state.</p>
+<p>A Cox module cannot import a Kotlin package, invoke an arbitrary Kotlin callback, subclass an Android class or declare a composable UI directly. The bridge lets Kotlin libraries consume native Cox results. See <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/compose/app/src/main/java/dev/cox/pocket/MainActivity.kt">MainActivity.kt</a> for a working screen with Material 3, local state, copy actions and tap input.</p>
+<h2 id="use-the-generator-without-gradle">Use the generator without Gradle</h2>
+<p>Run from the Cox checkout. Provide a dedicated output directory per library. Start with an empty directory after renaming a library or changing a target. The generator also emits <code>consumer-rules.pro</code>, the binding C file and <code>exports.json</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> bridge/kotlin.py compose/engine/tempo.cox <span class="at">--package</span> dev.cox.pocket <span class="dt">\</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">--module</span> Tempo <span class="at">--library</span> tempo <span class="at">--compose</span> <span class="at">--out</span> build/android-tempo</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Linux JVM. JAVA_HOME must point to a JDK with JNI headers.</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="ex">python3</span> bridge/kotlin.py compose/engine/tempo.cox <span class="at">--package</span> dev.cox.pocket <span class="dt">\</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">--module</span> Tempo <span class="at">--library</span> tempo <span class="at">--target</span> host <span class="at">--out</span> build/jvm-tempo</span></code></pre></div>
+<p>For <code>--target host</code>, the generator uses <code>cc</code> by default. Set <code>CC</code> to select a compiler or a wrapper with arguments, such as <code>CC='ccache clang -Wall'</code>. Quote paths containing spaces within the command. The generator passes arguments directly to the compiler without shell expansion.</p>
+<p>For manual Android builds, add the generated <code>kotlin</code> and <code>jniLibs</code> source directories and include <code>consumer-rules.pro</code> in your shrinking configuration. For desktop, compile the generated Kotlin with your code and add <code>-Djava.library.path=build/jvm-tempo/jniLibs/host</code> when launching Java. Pass <code>--target sources</code> to inspect generated code without an NDK, JDK or linker. Omit <code>--compose</code> for a plain Kotlin API.</p>
+<h2 id="contract-and-limits">Contract and limits</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Cox</th>
+<th>Kotlin</th>
+<th>Directions</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>int</code></td>
+<td><code>Long</code></td>
+<td>Input and output, signed 64-bit</td>
+</tr>
+<tr class="even">
+<td><code>float</code></td>
+<td><code>Double</code></td>
+<td>Input and output, finite IEEE 754 binary64</td>
+</tr>
+<tr class="odd">
+<td><code>bool</code></td>
+<td><code>Boolean</code></td>
+<td>Input and output</td>
+</tr>
+<tr class="even">
+<td><code>str</code></td>
+<td><code>String</code></td>
+<td>Input and output, UTF-8, embedded zeros allowed</td>
+</tr>
+<tr class="odd">
+<td>Flat <code>struct</code></td>
+<td>Nested <code>data class</code></td>
+<td>Output only, 1–63 fields of the four scalar types</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Export up to 100 arguments per function. Arrays, maps, options and enums may be used inside a function. Convert them to one of the supported public types before returning. The generator checks names that would clash with the generated API. Use conventional Kotlin identifiers and distinct class and method names.</li>
+<li>Kotlin <code>Double.NaN</code> and both infinities raise <code>IllegalArgumentException</code> before calling the Cox function. This error uses line zero because it occurs at the host boundary. Finite values, including signed zero and subnormals, cross without rounding.</li>
+<li>Cox indexes strings by byte. Kotlin decodes malformed UTF-8 with replacement characters. A split multibyte character or an unpaired surrogate will not round-trip as binary data.</li>
+<li>Each call gets a checked 8,192-slot value stack (64 KiB) plus its argument, result and temporary storage. Standalone executables retain their original stack limit. Independent calls can run on multiple threads. Nested entry from the same thread is unsupported.</li>
+<li>The embedded runtime disables command-line I/O. Checked faults, such as arithmetic overflow and invalid indexing, surface as <code>IllegalArgumentException</code> with the Cox line number. Handle expected invalid input before calling or return a status field. The runtime neither validates arbitrary machine code nor isolates untrusted programs.</li>
+<li>Cox emits its own ARM64 and x86-64 instructions. The NDK compiles the JNI adapter and C runtime and links the objects into a native library. Each export gets its own object, so shared private helpers may be duplicated. Use a matching compiler, generator and runtime from the same release. The JSON format stays at ABI 1. A module exporting <code>float</code> requires the 0.5 generator and runtime.</li>
+<li>For the lower-level C API, see <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/src/embed.h">embed.h</a> and the <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/tests/bridge/host.c">multi-threaded test</a>. Build a <code>float</code> argument with <code>cx_float_arg(62.5)</code>. Read a scalar result with <code>cx_float_value(result.value)</code> or a record field with <code>cx_float_value(cx_field(result.value, 0))</code>. Always pass the exact checked signature and call <code>cx_dispose</code> after consuming a result. Pass the entry point to <code>cx_invoke</code> to set up the value stack and error boundary.</li>
+</ul>
+<h2 id="verify-the-boundary">Verify the boundary</h2>
+<div class="sourceCode" id="cb7"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">make</span> test</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Also needs kotlinc on PATH and JAVA_HOME set</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="fu">sh</span> tests/bridge/run.sh</span></code></pre></div>
+<p>The first suite checks malformed signatures, both ELF machines, native calls and the sample engine. The JVM suite compiles a library and its Kotlin consumers, enables <code>-Xcheck:jni</code>, and covers binary64 values and rejected inputs, nested data classes, UTF-8, embedded zeros, checked faults, thread reuse and concurrent calls. An example of a Linux ARM64 cross-check with Zig and QEMU follows.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="va">COX_ARCH</span><span class="op">=</span>arm64 <span class="va">COX_RUNNER</span><span class="op">=</span>qemu-aarch64 <span class="dt">\</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">CC</span><span class="op">=</span><span class="st">&#39;zig cc -target aarch64-linux-musl -static&#39;</span> <span class="ex">python3</span> tests/bridge/host.py ./cox</span></code></pre></div>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>

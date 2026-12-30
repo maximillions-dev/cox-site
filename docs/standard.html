@@ -1,0 +1,283 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9ede7"><title>Standard library | Cox</title><link rel="icon" href="../assets/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="../style.css"></head><body>
+<a class="skip" href="#main">Skip to content</a><header class="header wrap"><a class="brand" href="../" aria-label="Cox home"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><nav aria-label="Main navigation"><a href="cli.html">Get started</a><a href="language.html">Docs</a><a href="footprint.html">Footprint</a></nav><div class="header-end"><a class="github-link" href="https://github.com/maximillions-dev/Cox">GitHub</a><a class="nav-try" href="../playground.html">Try Cox</a></div></header>
+<main class="doc-layout wrap" id="main"><nav class="doc-nav" aria-label="Documentation"><strong>Cox documentation</strong><a href="cli.html">CLI reference</a><a href="language.html">Language reference</a><a href="standard.html" aria-current="page">Standard library</a><a href="native.html">Native compiler</a><a href="arm.html">ARM64</a><a href="arm64-runtime.html">ARM64 runtime</a><a href="kotlin.html">Kotlin and Compose</a><a href="footprint.html">Footprint</a><a href="results.html">Benchmark results</a><a href="results-0.1.html">0.1 results</a></nav><article class="doc-article"><div class="doc-snapshot">0.6.0-dev / <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/docs/standard.md">View source</a></div><h1 id="cox-standard-library">Cox standard library</h1>
+<p>Run <code>cox std</code> to see what's available. Add a namespace or a function name for examples you can paste into a shell. These commands work offline.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> std maps</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> std math.round</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> eval <span class="st">&#39;stats.median([4.0, 7.5, 2.0]) or 0.0&#39;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">./cox</span> eval <span class="st">&#39;&quot;two  words&quot; |&gt; strings.words() |&gt; join(&quot;-&quot;)&#39;</span></span></code></pre></div>
+<p>The six dotted namespaces are available in every program. Short operations such as <code>len</code>, <code>get</code> and <code>print</code> are <a href="language.html#builtins">builtins</a>. The CSV reader and writer ship as <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/std/csv.cox">ordinary Cox source</a> embedded in the compiler. Import them with <code>use "std/csv"</code>. No package installation, search path or download is required.</p>
+<h2 id="make-a-report-from-a-csv-file">Make a report from a CSV file</h2>
+<pre class="cox"><code>use &quot;std/csv&quot;
+
+fn main() {
+    let rows = csv_parse(&quot;Piano,1.5\nDrums,2\nPiano,0.75\n&quot;) or return
+    var hours: map[float] = {}
+    for row in rows {
+        if len(row) != 2 { continue }
+        let name = row[0]
+        let amount = parse_float(row[1]) or continue
+        hours[name] = (get(hours, name) or 0.0) + amount
+    }
+    for name, total in hours {
+        println(name, &quot;  &quot;, total, &quot; h&quot;)
+    }
+}</code></pre>
+<p>This prints <code>Piano  2.25 h</code> and <code>Drums  2.0 h</code>. The <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/plays.cox">listening history example</a> reads a path, checks a header and every data row, sorts the results and writes properly escaped CSV.</p>
+<h2 id="numbers">Numbers</h2>
+<p>A signature with <code>N</code> accepts either <code>int</code> or <code>float</code>. All occurrences of <code>N</code> in one call mean the same type. The casts <code>float(n)</code> and <code>int(x)</code> are explicit. Integer conversion truncates toward zero and traps outside the signed 64-bit range. <code>parse_int(s)</code> and <code>parse_float(s)</code> return options. Use <code>trim</code> first for padded input.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Result</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>math.abs(n)</code></td>
+<td><code>N</code></td>
+<td>Absolute value. The most negative integer traps.</td>
+</tr>
+<tr class="even">
+<td><code>math.min(a, b)</code>, <code>math.max(a, b)</code></td>
+<td><code>N</code></td>
+<td>Smaller or larger of two numbers.</td>
+</tr>
+<tr class="odd">
+<td><code>math.clamp(n, low, high)</code></td>
+<td><code>N</code></td>
+<td>Limit to an inclusive interval. Reversed bounds trap.</td>
+</tr>
+<tr class="even">
+<td><code>math.floor(x)</code>, <code>math.ceil(x)</code></td>
+<td><code>float</code></td>
+<td>Round a float down or up.</td>
+</tr>
+<tr class="odd">
+<td><code>math.round(x)</code></td>
+<td><code>float</code></td>
+<td>Nearest integer as a float, halfway away from zero.</td>
+</tr>
+<tr class="even">
+<td><code>math.sqrt(x)</code></td>
+<td><code>float</code></td>
+<td>Square root of a nonnegative float. Negative inputs trap.</td>
+</tr>
+<tr class="odd">
+<td><code>math.pow(x, exponent)</code></td>
+<td><code>float</code></td>
+<td>Float base and integer exponent. Exponent zero gives 1.0. Negative powers of zero trap.</td>
+</tr>
+<tr class="even">
+<td><code>stats.sum(xs)</code></td>
+<td><code>N</code></td>
+<td>Sum a numeric list. Empty gives zero. Each integer addition checks overflow.</td>
+</tr>
+<tr class="odd">
+<td><code>stats.mean(xs)</code>, <code>stats.median(xs)</code></td>
+<td><code>float?</code></td>
+<td>Missing on an empty numeric list. Even medians average the central pair.</td>
+</tr>
+</tbody>
+</table>
+<p>Float sums and means use two fixed-size integer accumulators and round the final result once. This preserves small residuals in <code>stats.sum([1e16, 1.0, -1e16])</code>. It still cannot recover precision already lost when computing an input. Aggregate overflow traps. Individual expressions such as <code>0.1 + 0.2</code> follow ordinary binary64 rounding. Use integer minor units when exact decimal amounts matter.</p>
+<h2 id="maps">Maps</h2>
+<p>A <code>map[V]</code> has string keys and one value type <code>V</code>. Map helpers are called directly. <code>cox std maps</code> lists them.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Expression</th>
+<th>Result</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>m[key]</code></td>
+<td><code>V</code></td>
+<td>Look up a required key. Absence traps.</td>
+</tr>
+<tr class="even">
+<td><code>get(m, key)</code></td>
+<td><code>V?</code></td>
+<td>Safe lookup. A missing key returns <code>none</code>.</td>
+</tr>
+<tr class="odd">
+<td><code>has(m, key)</code></td>
+<td><code>bool</code></td>
+<td>Test membership, including keys whose value is <code>none</code>.</td>
+</tr>
+<tr class="even">
+<td><code>m[key] = value</code></td>
+<td>Statement</td>
+<td>Insert or replace in a <code>var</code> map. Compound updates require an existing key.</td>
+</tr>
+<tr class="odd">
+<td><code>len(m)</code></td>
+<td><code>int</code></td>
+<td>Number of entries.</td>
+</tr>
+<tr class="even">
+<td><code>keys(m)</code>, <code>values(m)</code></td>
+<td><code>[str]</code>, <code>[V]</code></td>
+<td>Lists in matching insertion order.</td>
+</tr>
+<tr class="odd">
+<td><code>remove(m, key)</code></td>
+<td><code>map[V]</code></td>
+<td>Updated map. Store the return value. A missing key has no effect.</td>
+</tr>
+</tbody>
+</table>
+<p><code>for k in m</code> iterates keys. <code>for k, v in m</code> gives pairs. Loops take a snapshot. Assigning over an existing key keeps its place. Removing and inserting it again moves it to the end. Keys compare by byte sequence, including embedded zero bytes. Updating a shared map can copy its backing arrays. Use the <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/count.cox">word counter</a> to see an update loop without retained snapshots.</p>
+<h2 id="lists">Lists</h2>
+<p><code>T</code> stands for an element type. The functions below leave the input value unchanged.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Result</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lists.first(xs)</code>, <code>lists.last(xs)</code></td>
+<td><code>T?</code></td>
+<td>Return <code>none</code> for an empty list.</td>
+</tr>
+<tr class="even">
+<td><code>lists.reverse(xs)</code></td>
+<td><code>[T]</code></td>
+<td>Reverse order.</td>
+</tr>
+<tr class="odd">
+<td><code>lists.sorted(xs)</code></td>
+<td><code>[T]</code></td>
+<td>Ascending integers, floats or bytewise strings. Uses heapsort with no stability guarantee.</td>
+</tr>
+<tr class="even">
+<td><code>lists.slice(xs, start, end)</code></td>
+<td><code>[T]</code></td>
+<td>Half-open interval. Invalid bounds trap.</td>
+</tr>
+<tr class="odd">
+<td><code>lists.concat(xs, ys)</code></td>
+<td><code>[T]</code></td>
+<td>Concatenate lists of the same element type.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>push(xs, value)</code> to append, <code>get(xs, i)</code> to read an optional element and a <a href="language.html#list-comprehensions">comprehension</a> to filter or transform a list.</p>
+<h2 id="text-and-unicode">Text and Unicode</h2>
+<p>Strings are bytes. <code>len("é")</code> is 2 and <code>utf8.len("é") or 0</code> is 1. UTF-8 functions count Unicode scalar values. A visible character can contain several scalars.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Result</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>strings.lower(s)</code>, <code>strings.upper(s)</code></td>
+<td><code>str</code></td>
+<td>Change ASCII letters only. Other bytes pass through.</td>
+</tr>
+<tr class="even">
+<td><code>strings.starts_with(s, part)</code>, <code>strings.ends_with(s, part)</code></td>
+<td><code>bool</code></td>
+<td>Exact prefix or suffix. The empty string matches.</td>
+</tr>
+<tr class="odd">
+<td><code>strings.find(s, part)</code></td>
+<td><code>int?</code></td>
+<td>First byte offset or <code>none</code>. The empty string matches at zero.</td>
+</tr>
+<tr class="even">
+<td><code>strings.replace(s, from, to)</code></td>
+<td><code>str</code></td>
+<td>Replace non-overlapping matches left to right. An empty search string leaves the input unchanged.</td>
+</tr>
+<tr class="odd">
+<td><code>strings.words(s)</code></td>
+<td><code>[str]</code></td>
+<td>Split on runs of ASCII whitespace and discard empty fields.</td>
+</tr>
+<tr class="even">
+<td><code>strings.lines(s)</code></td>
+<td><code>[str]</code></td>
+<td>Split on CR, LF or CRLF. A final terminator adds no extra line.</td>
+</tr>
+<tr class="odd">
+<td><code>utf8.valid(s)</code></td>
+<td><code>bool</code></td>
+<td>Validate a full UTF-8 byte sequence.</td>
+</tr>
+<tr class="even">
+<td><code>utf8.len(s)</code></td>
+<td><code>int?</code></td>
+<td>Count scalars or return <code>none</code> on malformed input.</td>
+</tr>
+<tr class="odd">
+<td><code>utf8.chars(s)</code></td>
+<td><code>[str]?</code></td>
+<td>One string per scalar or <code>none</code> on malformed input.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="paths-and-io">Paths and I/O</h2>
+<p>Paths are lexical POSIX strings. These functions do not access the filesystem, resolve symlinks or normalize <code>..</code>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Example</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>path.name(p)</code></td>
+<td><code>path.name("music/live/")</code></td>
+<td><code>"live"</code></td>
+</tr>
+<tr class="even">
+<td><code>path.parent(p)</code></td>
+<td><code>path.parent("take.wav")</code></td>
+<td><code>"."</code></td>
+</tr>
+<tr class="odd">
+<td><code>path.extension(p)</code></td>
+<td><code>path.extension("take.wav")</code></td>
+<td><code>"wav"</code></td>
+</tr>
+<tr class="even">
+<td><code>path.join(dir, name)</code></td>
+<td><code>path.join("demo/", "take.wav")</code></td>
+<td><code>"demo/take.wav"</code></td>
+</tr>
+</tbody>
+</table>
+<p>An absolute second argument replaces the first. The leading dot in a hidden filename does not count as an extension. <code>args()</code> supplies CLI arguments. <code>read(path)</code> loads a file into an optional string. <code>line()</code> reads one line at a time. Use <code>print</code>, <code>println</code> and <code>flush</code> for output. File writes use shell redirection. Embedded calls from Kotlin disable process I/O.</p>
+<h2 id="csv">CSV</h2>
+<p><code>csv_parse(input)</code> returns <code>[[str]]?</code>. One inner list represents a row. Commas separate fields. Double a quote inside a quoted field to escape it. CR, LF and CRLF end records outside quotes. Malformed quoting yields <code>none</code>. The reader leaves headers and column counts to the caller. Empty input produces zero rows, a blank line produces an empty row and <code>""</code> as CSV data represents one empty field.</p>
+<p><code>csv_encode(rows)</code> returns a string with CRLF after every row. It quotes commas, quotes, line breaks and a single empty field.</p>
+<p>To process one record at a time, call <code>csv_next(input, offset)</code> with a byte offset. It returns a <code>CsvRow?</code>. Each successful read gives you a list of <code>fields</code> and a <code>next</code> offset that advances past the entire record, including its line ending. Start at zero and use only the returned offsets.</p>
+<pre class="cox"><code>use &quot;std/csv&quot;
+
+fn main() -&gt; int {
+    let input = &quot;Lago,120.5\r\n\&quot;Rosa, Ana\&quot;,90\r\n&quot;
+    var offset = 0
+    while offset &lt; len(input) {
+        let row = csv_next(input, offset) or return 1
+        offset = row.next
+        if len(row.fields) == 2 { println(row.fields[0]) }
+    }
+    return 0
+}</code></pre>
+<p>The loop checks for the end of the input before reading, so <code>none</code> inside the loop indicates malformed data. Negative offsets and offsets at or beyond the end also give <code>none</code>. The <a href="https://github.com/maximillions-dev/Cox/blob/34d5e55f23e57fdf1da3f3db512d009c67e862e6/examples/plays.cox">listening history example</a> keeps the input string and artist totals in memory and discards each row after use. For files with one record per physical line and no quoted newlines, <code>line()</code> can read stdin incrementally.</p>
+</article></main><footer class="footer"><div class="wrap footer-inner"><a class="brand" href="../"><span class="brand-mark"><img src="../assets/mark.svg" width="28" height="26" alt=""></span>cox</a><div><span>Open source under the <a href="https://github.com/maximillions-dev/Cox/blob/main/LICENSE">MIT license</a>.</span><span>Documentation snapshot: 0.6.0-dev</span></div><a href="https://github.com/maximillions-dev/Cox">Source on GitHub</a></div></footer></body></html>
